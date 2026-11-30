@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Piksel Meydan</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#2b2f38;font:14px system-ui,sans-serif;color:#eef}
+#view{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.box{position:fixed;background:#171a21ee;border:1px solid #3a4050;border-radius:10px;padding:8px 10px}
+#top{top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#top b{margin-right:auto}
+button,input{font:inherit;color:inherit;background:#252a35;border:1px solid #454c5e;border-radius:6px;padding:5px 9px}
+button{cursor:pointer}
+#bottom{left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 20px))}
+#status{display:flex;justify-content:space-between;margin-bottom:6px;font-variant-numeric:tabular-nums}
+#palette{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
+#palette button{aspect-ratio:1;padding:0;border:2px solid #0006;border-radius:4px}
+#palette button.sel{border-color:#fff;outline:2px solid #000;transform:scale(1.18)}
+.panel{top:64px;right:10px;width:min(300px,calc(100% - 20px));display:none;z-index:2}
+.panel.open{display:block}
+#log{height:220px;overflow-y:auto;margin-bottom:6px;overflow-wrap:anywhere}
+#log .i{color:#ffd35c}
+#chatForm{display:flex;gap:6px}#chatInput{flex:1;min-width:0}
+#topList{padding-left:20px}
+#tpl label{display:block;margin-bottom:6px}#tpl input{width:100%}
+#mini{position:fixed;left:10px;top:70px;width:110px;height:110px;border:1px solid #666;background:#fff;image-rendering:pixelated;cursor:pointer}
+@media(max-width:600px){#palette{grid-template-columns:repeat(8,1fr)}#mini{width:80px;height:80px;top:110px}.panel{top:110px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="mini"></canvas>
+<div id="top" class="box">
+  <b>🟧 Piksel Meydan</b>
+  <span id="online">bağlanıyor…</span>
+  <button id="nameBtn">İsim</button>
+  <button data-panel="chat">Sohbet</button>
+  <button data-panel="leader">Sıralama</button>
+  <button data-panel="tpl">Şablon</button>
+</div>
+<div id="chat" class="box panel"><div id="log"></div>
+  <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Mesaj yaz" autocomplete="off"><button>Gönder</button></form></div>
+<div id="leader" class="box panel"><ol id="topList"></ol></div>
+<div id="tpl" class="box panel">
+  <label>Resim (sadece sen görürsün)<input type="file" id="tFile" accept="image/*"></label>
+  <label>X<input type="number" id="tX" value="0"></label>
+  <label>Y<input type="number" id="tY" value="0"></label>
+  <label>Genişlik (piksel)<input type="number" id="tW" value="64" min="1"></label>
+  <label>Saydamlık<input type="range" id="tA" min="0" max="1" step="0.05" value="0.5"></label>
+</div>
+<div id="bottom" class="box">
+  <div id="status"><span id="coord">x: 0, y: 0</span><span id="who"></span><span id="cool">Hazır</span></div>
+  <div id="palette"></div>
+</div>
+<script>
+const PALETTE = ["#ffffff","#e4e4e4","#c4c4c4","#888888","#4e4e4e","#000000","#6d001a","#be0039",
+"#ff4500","#ffa800","#ffd635","#fff8b8","#00a368","#00cc78","#7eed56","#00756f",
+"#009eaa","#00ccc0","#2450a4","#3690ea","#51e9f4","#493ac1","#6a5cff","#94b3ff",
+"#811e9f","#b44ac0","#e4abff","#de107f","#ff3881","#ff99aa","#6d482f","#ffb470"];
+// Renkleri tek sayıya çevir (little-endian ABGR)
+const RGBA = PALETTE.map(h => { const n = parseInt(h.slice(1), 16);
+  return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; });
+
+const $ = id => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d");
+const board = document.createElement("canvas"), bctx = board.getContext("2d");
+let size = 1024, pixels, image, buf, ready = false;
+let cam = { x: 512, y: 512, z: 1 }, color = 5, hover = null, coolEnd = 0, maxStack = 60000;
+let ws, retry = 500, redraw = true, miniDirty = true;
+const pending = new Map(); // onay bekleyen pikseller: konum -> eski renk
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+function paint(x, y, c) {
+  const i = y * size + x;
+  pixels[i] = c; buf[i] = RGBA[c];
+  bctx.fillStyle = PALETTE[c]; bctx.fillRect(x, y, 1, 1);
+  redraw = miniDirty = true;
+}
+
+function loadBoard(data) {
+  pixels = new Uint8Array(data);
+  image = bctx.createImageData(size, size);
+  buf = new Uint32Array(image.data.buffer);
+  for (let i = 0; i < pixels.length; i++) buf[i] = RGBA[pixels[i]];
+  bctx.putImageData(image, 0, 0);
+  pending.clear();
+  ready = redraw = miniDirty = true;
+}
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => retry = 500;
+  ws.onclose = e => {
+    ready = false;
+    $("online").textContent = e.code === 1008 ? "engellendin" : "yeniden bağlanıyor…";
+    if (e.code !== 1008) { setTimeout(connect, retry); retry = Math.min(retry * 2, 10000); }
+  };
+  ws.onmessage = e => {
+    if (e.data instanceof ArrayBuffer) return loadBoard(e.data);
+    if (e.data === "pong") return;
+    const m = JSON.parse(e.data);
+    if (m.t === "px") {
+      const i = m.y * size + m.x;
+      pending.delete(i); if (ready) paint(m.x, m.y, m.c);
+    } else if (m.t === "ok") {
+      pending.delete(m.y * size + m.x); paint(m.x, m.y, m.c); coolEnd = Date.now() + m.wait;
+    } else if (m.t === "no") {
+      pending.delete(m.y * size + m.x); paint(m.x, m.y, m.c); coolEnd = Date.now() + m.wait;
+    } else if (m.t === "hello") {
+      size = board.width = board.height = m.size;
+      coolEnd = Date.now() + m.wait; maxStack = m.max;
+      $("log").textContent = ""; m.chat.forEach(addChat); showTop(m.top);
+      const saved = store.get("name");
+      if (saved) send({ t: "name", name: saved });
+    } else if (m.t === "online") $("online").textContent = "🟢 " + m.n + " çevrimiçi";
+    else if (m.t === "chat") addChat(m);
+    else if (m.t === "info") addChat({ text: m.text, info: true });
+    else if (m.t === "top") showTop(m.top);
+    else if (m.t === "name") { store.set("name", m.name); $("nameBtn").textContent = m.name; }
+    else if (m.t === "who") $("who").textContent = m.name ? "koyan: " + m.name : "";
+  };
+}
+const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+setInterval(() => { if (ws.readyState === 1) ws.send("ping"); }, 30000);
+
+// textContent kullanılıyor: sohbetten HTML/kod enjekte edilemez
+function addChat(m) {
+  const d = document.createElement("div");
+  if (m.info) d.className = "i";
+  d.textContent = m.info ? m.text : m.name + ": " + m.text;
+  $("log").append(d);
+  while ($("log").children.length > 100) $("log").firstChild.remove();
+  $("log").scrollTop = 1e9;
+}
+function showTop(list) {
+  $("topList").replaceChildren(...list.map(([n, s]) => {
+    const li = document.createElement("li"); li.textContent = n + " — " + s; return li;
+  }));
+}
+
+function place(x, y) {
+  if (!ready || x < 0 || y < 0 || x >= size || y >= size) return;
+  const i = y * size + x, old = pixels[i];
+  if (old === color || pending.has(i)) return;
+  const wait = Math.max(0, coolEnd - Date.now());
+  if (wait + (old ? 3000 : 1000) > maxStack) return;
+  pending.set(i, old);
+  paint(x, y, color);          // anında göster (gecikme hissi yok)
+  send({ t: "px", x, y, c: color });
+}
+
+// ---- Çizim ----
+const tpl = new Image(); tpl.onload = () => redraw = true;
+function render() {
+  if (redraw && ready) {
+    redraw = false;
+    const dpr = devicePixelRatio || 1, w = view.clientWidth, h = view.clientHeight;
+    if (view.width !== Math.round(w * dpr) || view.height !== Math.round(h * dpr)) {
+      view.width = Math.round(w * dpr); view.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#2b2f38"; ctx.fillRect(0, 0, w, h);
+    ctx.translate(w / 2, h / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(board, 0, 0);
+    if (tpl.naturalWidth) {
+      const tw = Math.max(1, +$("tW").value || 64);
+      ctx.globalAlpha = +$("tA").value;
+      ctx.drawImage(tpl, +$("tX").value, +$("tY").value, tw, tw * tpl.naturalHeight / tpl.naturalWidth);
+      ctx.globalAlpha = 1;
+    }
+    if (hover && cam.z >= 4) {
+      ctx.lineWidth = 2 / cam.z; ctx.strokeStyle = "#000"; ctx.strokeRect(hover.x, hover.y, 1, 1);
+    }
+  }
+  requestAnimationFrame(render);
+}
+setInterval(() => {
+  const s = Math.max(0, coolEnd - Date.now()) / 1000;
+  $("cool").textContent = s > 0 ? "⏳ " + s.toFixed(1) + " sn / " + maxStack / 1000 : "✅ Hazır";
+}, 100);
+setInterval(() => {
+  if (!miniDirty || !ready) return; miniDirty = false;
+  const m = $("mini"); m.width = m.height = 220;
+  m.getContext("2d").drawImage(board, 0, 0, 220, 220);
+}, 1000);
+
+// ---- Kamera ve kontroller ----
+const toWorld = (sx, sy) => ({ x: (sx - view.clientWidth / 2) / cam.z + cam.x, y: (sy - view.clientHeight / 2) / cam.z + cam.y });
+const cell = (sx, sy) => { const p = toWorld(sx, sy); return { x: Math.floor(p.x), y: Math.floor(p.y) }; };
+function clamp() {
+  cam.x = Math.min(size, Math.max(0, cam.x)); cam.y = Math.min(size, Math.max(0, cam.y));
+  redraw = true;
+}
+function zoomAt(sx, sy, f) {
+  const a = toWorld(sx, sy);
+  cam.z = Math.min(60, Math.max(0.3, cam.z * f));
+  const b = toWorld(sx, sy);
+  cam.x += a.x - b.x; cam.y += a.y - b.y; clamp(); saveUrl();
+}
+let urlTimer;
+function saveUrl() { // koordinatlı paylaşılabilir link: #x,y,zoom
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => history.replaceState(null, "", "#" + [cam.x | 0, cam.y | 0, +cam.z.toFixed(1)]), 300);
+}
+function readUrl() {
+  const [x, y, z] = location.hash.slice(1).split(",").map(Number);
+  if ([x, y, z].every(Number.isFinite) && z > 0) { cam = { x, y, z: Math.min(60, Math.max(0.3, z)) }; redraw = true; }
+}
+
+const pointers = new Map();
+let moved = false, start = null, pinch = 0;
+view.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+view.addEventListener("pointerdown", e => {
+  view.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) { moved = false; start = { x: e.clientX, y: e.clientY }; }
+  else { moved = true; pinch = 0; }
+});
+view.addEventListener("pointermove", e => {
+  const p = pointers.get(e.pointerId);
+  const h = cell(e.clientX, e.clientY);
+  if (!hover || h.x !== hover.x || h.y !== hover.y) { hover = h; redraw = true; $("coord").textContent = `x: ${h.x}, y: ${h.y}`; $("who").textContent = ""; }
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 1) {
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true;
+    if (moved) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clamp(); saveUrl(); }
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    cam.x -= dx / 2 / cam.z; cam.y -= dy / 2 / cam.z;
+    if (pinch) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch);
+    pinch = d;
+  }
+});
+function release(e) {
+  if (!pointers.delete(e.pointerId)) return;
+  pinch = 0;
+  if (e.type === "pointerup" && !moved && !pointers.size && e.button === 0) {
+    const c = cell(e.clientX, e.clientY);
+    if (cam.z < 4) { cam = { x: c.x, y: c.y, z: 16 }; redraw = true; saveUrl(); } // uzaktaysa önce yaklaş
+    else place(c.x, c.y);
+  }
+}
+view.addEventListener("pointerup", release);
+view.addEventListener("pointercancel", release);
+view.addEventListener("contextmenu", e => { // sağ tık: renk al + kim koymuş
+  e.preventDefault();
+  const c = cell(e.clientX, e.clientY);
+  if (ready && c.x >= 0 && c.y >= 0 && c.x < size && c.y < size) { select(pixels[c.y * size + c.x]); send({ t: "who", ...c }); }
+});
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space" && hover) { e.preventDefault(); place(hover.x, hover.y); }
+});
+$("mini").onclick = e => {
+  const r = $("mini").getBoundingClientRect();
+  cam.x = (e.clientX - r.left) / r.width * size; cam.y = (e.clientY - r.top) / r.height * size; clamp(); saveUrl();
+};
+
+function select(c) {
+  color = c;
+  [...$("palette").children].forEach((b, i) => b.classList.toggle("sel", i === c));
+}
+PALETTE.forEach((h, i) => {
+  const b = document.createElement("button");
+  b.style.background = h; b.title = h; b.setAttribute("aria-label", "Renk " + h); b.onclick = () => select(i);
+  $("palette").append(b);
+});
+document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => {
+  const el = $(b.dataset.panel), open = !el.classList.contains("open");
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("open"));
+  el.classList.toggle("open", open);
+  if (open && el.id === "leader") send({ t: "top" });
+});
+$("nameBtn").onclick = () => { const n = prompt("Takma adın (en fazla 16 karakter)"); if (n) send({ t: "name", name: n }); };
+$("chatForm").onsubmit = e => { e.preventDefault(); send({ t: "chat", text: $("chatInput").value }); $("chatInput").value = ""; };
+$("tFile").onchange = e => { const f = e.target.files[0]; if (f) tpl.src = URL.createObjectURL(f); };
+["tX", "tY", "tW", "tA"].forEach(id => $(id).oninput = () => redraw = true);
+addEventListener("resize", () => redraw = true);
+addEventListener("hashchange", readUrl);
+
+cam.z = Math.max(0.5, Math.min(innerWidth, innerHeight) / 1100);
+readUrl(); select(color); connect(); render();
+</script>
+</body>
+  </html>
+  
