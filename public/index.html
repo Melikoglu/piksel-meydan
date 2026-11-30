@@ -2,297 +2,316 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Piksel Meydan</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PixIsland</title>
 <style>
+:root{--bg:#10252df2;--line:#2f5a68;--ink:#f6e8c1;--accent:#ffb23e;--b:42px}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#2b2f38;font:14px system-ui,sans-serif;color:#eef}
-#view{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-.box{position:fixed;background:#171a21ee;border:1px solid #3a4050;border-radius:10px;padding:8px 10px}
-#top{top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#top b{margin-right:auto}
-button,input{font:inherit;color:inherit;background:#252a35;border:1px solid #454c5e;border-radius:6px;padding:5px 9px}
-button{cursor:pointer}
-#bottom{left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 20px))}
-#status{display:flex;justify-content:space-between;margin-bottom:6px;font-variant-numeric:tabular-nums}
-#palette{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
-#palette button{aspect-ratio:1;padding:0;border:2px solid #0006;border-radius:4px}
+html,body{height:100%;overflow:hidden;background:#0c1b21;font:14px system-ui,sans-serif;color:var(--ink)}
+#view{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ui{background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px #0006}
+.btn{width:var(--b);height:var(--b);display:grid;place-items:center;font-weight:700;position:relative}
+.btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:var(--accent);color:#10252d}
+.btn.dot::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#ff4d4d}
+.btn.pulse{animation:pulse .6s ease-in-out 5}
+@keyframes pulse{50%{background:var(--accent);color:#10252d;transform:scale(1.12)}}
+#logo{padding:4px;overflow:hidden}#logo svg{width:32px;height:32px;stroke:none}
+#side{position:fixed;top:12px;left:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#sideItems{display:flex;flex-direction:column;gap:6px}
+#side.closed #sideItems{display:none}
+#collapse{height:32px}#side.closed #collapse svg{transform:rotate(180deg)}
+#regionBtn{position:fixed;top:12px;left:calc(var(--b) + 18px);height:var(--b);padding:0 16px;font-weight:600;z-index:3}
+#regionMenu{position:fixed;top:calc(var(--b) + 18px);left:calc(var(--b) + 18px);display:none;flex-direction:column;padding:4px;z-index:6;max-height:70%;overflow:auto}
+#regionMenu.open{display:flex}
+#regionMenu button{background:none;border:0;padding:9px 18px;text-align:left}
+#cool{position:fixed;top:12px;right:12px;height:var(--b);padding:0 12px;display:none;align-items:center;font-variant-numeric:tabular-nums;z-index:2}
+#bl{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:2}
+#stats,#coords{height:var(--b);padding:0 12px;display:flex;align-items:center;gap:6px;white-space:nowrap;font:13px ui-monospace,monospace}
+#stats svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#coords{min-width:124px;justify-content:center}
+#br{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:6px;z-index:2}
+#swatch{position:absolute;right:4px;bottom:4px;width:11px;height:11px;border-radius:3px;border:1px solid #000}
+#palette{position:fixed;right:12px;bottom:calc(var(--b) * 2 + 26px + env(safe-area-inset-bottom));width:min(480px,calc(100% - 24px));padding:7px;display:none;grid-template-columns:repeat(11,1fr);gap:3px;z-index:2}
+#palette.open{display:grid}
+#palette button{aspect-ratio:1;border:2px solid #0006;border-radius:5px;display:grid;place-items:center;background:#25414b}
 #palette button.sel{border-color:#fff;outline:2px solid #000;transform:scale(1.18)}
-.panel{top:64px;right:10px;width:min(300px,calc(100% - 20px));display:none;z-index:2}
+#palette svg{width:80%;height:80%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.panel{position:fixed;top:calc(var(--b) + 18px);left:calc(var(--b) + 18px);width:min(320px,calc(100% - var(--b) - 30px));max-height:calc(100% - 190px);overflow:auto;padding:10px 12px 12px;display:none;z-index:5}
 .panel.open{display:block}
-#log{height:220px;overflow-y:auto;margin-bottom:6px;overflow-wrap:anywhere}
-#log .i{color:#ffd35c}
-#chatForm{display:flex;gap:6px}#chatInput{flex:1;min-width:0}
-#topList{padding-left:20px}
-#tpl label{display:block;margin-bottom:6px}#tpl input{width:100%}
-#mini{position:fixed;left:10px;top:70px;width:110px;height:110px;border:1px solid #666;background:#fff;image-rendering:pixelated;cursor:pointer}
-@media(max-width:600px){#palette{grid-template-columns:repeat(8,1fr)}#mini{width:80px;height:80px;top:110px}.panel{top:110px}}
+.panel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700;font-size:15px}
+.close{background:none;border:0;font-size:18px;padding:2px 6px}
+input:not([type=range]):not([type=file]){width:100%;font-size:16px;background:#0b1c22;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.panel input{margin-bottom:7px}
+.act{background:#1c3c47;border:1px solid var(--line);border-radius:8px;padding:9px 14px}
+.primary{background:var(--accent);color:#10252d;border-color:var(--accent);font-weight:700}
+.wide{width:100%}
+.tabs{display:flex;gap:6px;margin-bottom:9px}.tabs button{flex:1}.tabs .on{background:var(--ink);color:#10252d}
+#authErr{color:#ff8f8f;margin-bottom:7px}#authErr:empty{display:none}
+.note{font-size:12px;opacity:.75;margin-top:8px;line-height:1.4}
+#log{height:180px;overflow-y:auto;margin-bottom:7px;overflow-wrap:anywhere;line-height:1.45}
+#log .i{color:var(--accent)}
+#chatForm{display:flex;gap:6px}#chatForm input{margin:0;min-width:0}
+ol{padding-left:22px;line-height:1.8}
+#histList button{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid #ffffff18;padding:7px 0;text-align:left}
+#histList i{width:16px;height:16px;border-radius:3px;border:1px solid #fff6;flex:none}
+#pHelp ul{padding-left:18px;line-height:1.5}#pHelp li{margin-bottom:5px}
+#pTpl label{display:block;margin-bottom:4px}#pTpl input[type=range],#pTpl input[type=file]{width:100%}
+#mini{position:fixed;right:12px;top:calc(var(--b) + 18px);width:150px;height:150px;display:none;background:#fff;image-rendering:pixelated;cursor:pointer;z-index:1;padding:0}
+#mini.open{display:block}
+#modal{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:20px;z-index:10}
+#modal.open{display:grid}
+#modal>div{width:min(340px,100%);padding:20px;text-align:center;background:#10252d}
+#modal h2{font-size:18px;margin-bottom:8px}#modal p{line-height:1.5;margin-bottom:16px}#modal button{width:100%;margin-top:7px}
+#toast{position:fixed;left:50%;top:44%;transform:translateX(-50%);padding:10px 16px;max-width:calc(100% - 40px);width:max-content;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:11}
+#toast.show{opacity:1}
+@media(max-width:359px){:root{--b:38px}#coords{min-width:0;padding:0 8px}}
+/* Kısa ekranlar (yatay telefon): sol menü iki sütun olur */
+@media(max-height:599px){:root{--b:36px}#sideItems{display:grid;grid-template-columns:repeat(2,var(--b))}
+#regionBtn,#regionMenu,.panel{left:calc(var(--b) * 2 + 24px)}.panel{width:min(320px,calc(100% - var(--b) * 2 - 36px));max-height:calc(100% - 130px)}}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
-<canvas id="mini"></canvas>
-<div id="top" class="box">
-  <b>🟧 Piksel Meydan</b>
-  <span id="online">bağlanıyor…</span>
-  <button id="nameBtn">İsim</button>
-  <button data-panel="chat">Sohbet</button>
-  <button data-panel="leader">Sıralama</button>
-  <button data-panel="tpl">Şablon</button>
+
+<nav id="side">
+  <button id="logo" class="btn ui" data-panel="pAbout" aria-label="PixIsland hakkında">
+    <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <path fill="#2f93b8" d="M0 0h16v16H0z"/><path fill="#ffd54a" d="M12 2h2v2h-2z"/>
+      <path fill="#f2d58a" d="M5 11h7v1h1v1H3v-1h2z"/><path fill="#8a5a30" d="M8 9h1v2H8zM7 6h1v3H7z"/>
+      <path fill="#35c46a" d="M6 3h2v1h1V3h2v1h-1v1h2v1h1v1h-2V6H9V5H8v1H7V5H6v1H4v1H2V6h1V5h2V4h1z"/>
+      <path fill="#8fd6ea" d="M1 14h3v1H1zM8 14h4v1H8z"/>
+    </svg>
+  </button>
+  <div id="sideItems">
+    <button id="profileBtn" class="btn ui" data-panel="pProfile" data-icon="user" aria-label="Profil"></button>
+    <button class="btn ui" data-panel="pTop" data-icon="group" aria-label="Sıralama"></button>
+    <button id="miniBtn" class="btn ui" data-icon="layers" aria-label="Mini harita"></button>
+    <button class="btn ui" data-panel="pHelp" data-icon="help" aria-label="Yardım"></button>
+    <button class="btn ui" data-panel="pTpl" data-icon="image" aria-label="Şablon"></button>
+    <button class="btn ui" data-panel="pHistory" data-icon="clock" aria-label="Son pikseller"></button>
+  </div>
+  <button id="collapse" class="btn ui" data-icon="up" aria-label="Menüyü aç veya kapat"></button>
+</nav>
+
+<button id="regionBtn" class="ui">Dünya ▾</button>
+<div id="regionMenu" class="ui"></div>
+<div id="cool" class="ui"></div>
+<canvas id="mini" class="ui" width="300" height="300"></canvas>
+
+<div id="bl">
+  <div id="stats" class="ui"><span data-icon="user"></span><span id="statText">bağlanıyor…</span></div>
+  <button id="coords" class="ui" aria-label="Konum linkini kopyala">0, 0</button>
 </div>
-<div id="chat" class="box panel"><div id="log"></div>
-  <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Mesaj yaz" autocomplete="off"><button>Gönder</button></form></div>
-<div id="leader" class="box panel"><ol id="topList"></ol></div>
-<div id="tpl" class="box panel">
+<div id="br">
+  <button id="pencilBtn" class="btn ui" data-icon="pencil" aria-label="Kalem modu"></button>
+  <button id="brushBtn" class="btn ui" aria-label="Fırça boyutu">1x1</button>
+  <button id="chatBtn" class="btn ui" data-panel="pChat" data-icon="chat" aria-label="Sohbet"></button>
+  <button id="paletteBtn" class="btn ui on" data-icon="palette" aria-label="Renkler"></button>
+</div>
+<div id="palette" class="ui open"></div>
+
+<section id="pAbout" class="panel ui"><header>🏝️ PixIsland<button class="close" aria-label="Kapat">✕</button></header>
+  <p>Herkesin birlikte boyadığı ortak dünya tuvali.</p>
+  <p class="note">Harita verisi: Natural Earth (kamu malı), world-atlas paketi.</p></section>
+
+<section id="pProfile" class="panel ui"><header>Profil<button class="close" aria-label="Kapat">✕</button></header>
+  <div id="guestBox">
+    <div class="tabs"><button type="button" id="tabReg" class="act on">Kayıt ol</button><button type="button" id="tabLog" class="act">Giriş yap</button></div>
+    <form id="authForm">
+      <input id="aName" placeholder="Kullanıcı adı" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <input id="aPass" type="password" placeholder="Şifre (en az 8 karakter)" maxlength="72" autocomplete="new-password" required>
+      <input id="aPass2" type="password" placeholder="Şifre (tekrar)" maxlength="72" autocomplete="new-password">
+      <p id="authErr" role="alert"></p>
+      <button id="authBtn" class="act primary wide">Kayıt ol</button>
+      <p class="note">E-posta istemiyoruz. Başka sitelerde kullandığın bir şifreyi yazma. Şifreni unutursan site yöneticisine ulaş.</p>
+    </form>
+  </div>
+  <div id="userBox" hidden>
+    <p>Kullanıcı: <b id="uName"></b></p><p style="margin:6px 0 12px">Koyduğun piksel: <b id="uPx"></b></p>
+    <button id="logoutBtn" class="act wide">Çıkış yap</button>
+  </div>
+</section>
+
+<section id="pTop" class="panel ui"><header>Sıralama<button class="close" aria-label="Kapat">✕</button></header><ol id="topList"></ol></section>
+<section id="pHistory" class="panel ui"><header>Son pikseller<button class="close" aria-label="Kapat">✕</button></header><div id="histList"></div></section>
+<section id="pHelp" class="panel ui"><header>Yardım<button class="close" aria-label="Kapat">✕</button></header>
+  <ul>
+    <li>Piksel koymak için <b>profil</b> düğmesinden kayıt ol.</li>
+    <li>Sürükleyerek gez, iki parmakla (veya tekerlekle) yakınlaştır.</li>
+    <li>Renk seç ve dokun. Uzaktaysan ilk dokunuş yakınlaştırır.</li>
+    <li><b>Kalem:</b> yakınken tek parmakla sürükleyerek boya, iki parmakla gez.</li>
+    <li><b>1x1:</b> fırça boyutu. Her piksel ayrı bekleme sayılır.</li>
+    <li><b>Silgi</b> (paletin sonunda): pikseli siler, harita geri görünür.</li>
+    <li>Uzun bas veya sağ tıkla: rengi al, kimin koyduğunu gör.</li>
+    <li>Koordinat kutusuna dokun: konum linkini kopyala.</li>
+    <li>Boş piksel 1 sn, dolu piksel 3 sn bekleme ekler. En fazla 60 sn birikir.</li>
+  </ul></section>
+<section id="pTpl" class="panel ui"><header>Şablon<button class="close" aria-label="Kapat">✕</button></header>
   <label>Resim (sadece sen görürsün)<input type="file" id="tFile" accept="image/*"></label>
-  <label>X<input type="number" id="tX" value="0"></label>
-  <label>Y<input type="number" id="tY" value="0"></label>
+  <label>X<input type="number" id="tX" value="0"></label><label>Y<input type="number" id="tY" value="0"></label>
   <label>Genişlik (piksel)<input type="number" id="tW" value="64" min="1"></label>
-  <label>Saydamlık<input type="range" id="tA" min="0" max="1" step="0.05" value="0.5"></label>
-</div>
-<div id="bottom" class="box">
-  <div id="status"><span id="coord">x: 0, y: 0</span><span id="who"></span><span id="cool">Hazır</span></div>
-  <div id="palette"></div>
-</div>
+  <label>Saydamlık<input type="range" id="tA" min="0" max="1" step="0.05" value="0.5"></label></section>
+<section id="pChat" class="panel ui"><header>Sohbet<button class="close" aria-label="Kapat">✕</button></header>
+  <div id="log"></div>
+  <form id="chatForm"><input id="chatInput" maxlength="200" placeholder="Mesaj yaz" autocomplete="off"><button class="act">Gönder</button></form></section>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="ui">
+  <h2 id="mTitle">🔒 Piksel atmak için kayıt olmalısın</h2>
+  <p>Haritayı gezebilirsin. Piksel koymak için profil düğmesinden kayıt ol veya giriş yap.</p>
+  <button id="mGo" class="act primary">Kayıt ol / Giriş yap</button>
+  <button id="mNo" class="act">Şimdi değil</button>
+</div></div>
+<div id="toast" class="ui" role="status"></div>
+
 <script>
-const PALETTE = ["#ffffff","#e4e4e4","#c4c4c4","#888888","#4e4e4e","#000000","#6d001a","#be0039",
+const $ = id => document.getElementById(id);
+const ICONS = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.500 8 7"/>',
+  group: '<circle cx="12" cy="7" r="3"/><circle cx="4.5" cy="10" r="2"/><circle cx="19.500" cy="10" r="2"/><path d="M7.500 20c0-3.500 2-5.500 4.500-5.500s4.500 2 4.500 5.500M2 18c0-2.500 1-4 3-4M22 18c0-2.500-1-4-3-4"/>',
+  layers: '<rect x="3" y="3" width="12" height="12" rx="1.500"/><rect x="9" y="9" width="12" height="12" rx="1.500"/>',
+  help: '<path d="M8.500 8.500a3.500 3.500 0 1 1 5 3.200c-1 .500-1.500 1.200-1.500 2.300v.500M12 19.500h.01"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9" r="1.500"/><path d="M4 18l6-6 4 4 2.500-2.500L20 17"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+  chat: '<path d="M4 5h16v11H11l-5 4v-4H4zM8 10.500h.01M12 10.500h.01M16 10.500h.01"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.600-1.400.300-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.500 11.500h.01M10 7.500h.01M14.500 7.500h.01"/>',
+  eraser: '<path d="M4 15l9-10 7 6-8 9H8zM9 10l7 6M12 20h8"/>'
+};
+const svg = name => '<svg viewBox="0 0 24 24">' + ICONS[name] + '</svg>';
+document.querySelectorAll("[data-icon]").forEach(el => el.insertAdjacentHTML("afterbegin", svg(el.dataset.icon)));
+
+// 0 = silgi, 32 = beyaz
+const PALETTE = [null,"#e4e4e4","#c4c4c4","#888888","#4e4e4e","#000000","#6d001a","#be0039",
 "#ff4500","#ffa800","#ffd635","#fff8b8","#00a368","#00cc78","#7eed56","#00756f",
 "#009eaa","#00ccc0","#2450a4","#3690ea","#51e9f4","#493ac1","#6a5cff","#94b3ff",
-"#811e9f","#b44ac0","#e4abff","#de107f","#ff3881","#ff99aa","#6d482f","#ffb470"];
+"#811e9f","#b44ac0","#e4abff","#de107f","#ff3881","#ff99aa","#6d482f","#ffb470","#ffffff"];
 // Renkleri tek sayıya çevir (little-endian ABGR)
-const RGBA = PALETTE.map(h => { const n = parseInt(h.slice(1), 16);
-  return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; });
+const abgr = h => { const n = parseInt(h.slice(1), 16);
+  return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; };
+const css = v => `rgb(${v & 255},${v >> 8 & 255},${v >> 16 & 255})`;
+const RGBA = PALETTE.map(h => h ? abgr(h) : 0);
+const WATER = abgr("#c3e4f7"), LAND = abgr("#ffffff"), BORDER = abgr("#b9c3c9");
 
-const $ = id => document.getElementById(id);
 const view = $("view"), ctx = view.getContext("2d");
 const board = document.createElement("canvas"), bctx = board.getContext("2d");
-let size = 1024, pixels, image, buf, ready = false;
-let cam = { x: 512, y: 512, z: 1 }, color = 5, hover = null, coolEnd = 0, maxStack = 60000;
-let ws, retry = 500, redraw = true, miniDirty = true;
+let size = 2048, pixels = null, image = null, buf = null, base = null;
+let ready = false, queue = [], redraw = true, miniDirty = true;
+let ws, retry = 500, online = 0, connected = false;
+let me = null, authPending = false, formBusy = false, formTimer;
+let cam = { x: 0, y: 0, z: 1 }, color = 5, brush = 1, pencil = false, hover = null;
+let coolEnd = 0, maxStack = 60000, costEmpty = 1000, costOver = 3000;
 const pending = new Map(); // onay bekleyen pikseller: konum -> eski renk
-
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
 };
+let token = store.get("token");
 
-function paint(x, y, c) {
-  const i = y * size + x;
-  pixels[i] = c; buf[i] = RGBA[c];
-  bctx.fillStyle = PALETTE[c]; bctx.fillRect(x, y, 1, 1);
+let toastTimer;
+function toast(text, ms = 2500) {
+  $("toast").textContent = text; $("toast").classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), ms);
+}
+
+// ---- Dünya haritası (Web Mercator, kare tuvale tam oturur) ----
+const MAP_URLS = ["https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json",
+                  "https://unpkg.com/world-atlas@2.0.2/countries-50m.json"];
+const lonX = (lon, n) => (lon + 180) / 360 * n;
+const latY = (lat, n) => {
+  const f = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
+  return (1 - Math.log(Math.tan(Math.PI / 4 + f / 2)) / Math.PI) / 2 * n;
+};
+function drawMap(topo, n) {
+  const [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
+  const arcs = topo.arcs.map(a => { let x = 0, y = 0;
+    return a.map(([dx, dy]) => { x += dx; y += dy; return [x * sx + tx, y * sy + ty]; }); });
+  const ring = ids => { const out = [];
+    for (const i of ids) { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i];
+      for (let k = out.length ? 1 : 0; k < a.length; k++) out.push(a[k]); }
+    return out; };
+  // 180. meridyeni geçen çizgiler haritayı boydan boya kesmesin
+  const unwrap = pts => { let off = 0, prev = null;
+    return pts.map(([lon, lat]) => {
+      if (prev !== null) { if (lon + off - prev > 180) off -= 360; else if (lon + off - prev < -180) off += 360; }
+      prev = lon + off; return [prev, lat]; }); };
+  const c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  const trace = (pts, off) => pts.forEach(([lon, lat], k) => g[k ? "lineTo" : "moveTo"](lonX(lon + off, n), latY(lat, n)));
+  const clear = () => { g.fillStyle = "#000"; g.fillRect(0, 0, n, n); };
+  const polys = [];
+  (function walk(o) {
+    if (o.type === "GeometryCollection") o.geometries.forEach(walk);
+    else if (o.type === "Polygon") polys.push(o.arcs);
+    else if (o.type === "MultiPolygon") polys.push(...o.arcs);
+  })(topo.objects.land);
+
+  const out = new Uint32Array(n * n);
+  clear(); g.fillStyle = "#fff";
+  for (const poly of polys) {
+    const rings = poly.map(ids => {
+      const p = unwrap(ring(ids)), a = p[0], b = p[p.length - 1];
+      if (Math.abs(b[0] - a[0]) > 180) p.push([b[0], -90], [a[0], -90]); // Antarktika kutbu sarar
+      return p;
+    });
+    g.beginPath();
+    for (const off of [-360, 0, 360]) for (const r of rings) { trace(r, off); g.closePath(); }
+    g.fill("evenodd");
+  }
+  let d = g.getImageData(0, 0, n, n).data;
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4] > 127 ? LAND : WATER;
+  clear(); g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath();
+  for (const a of arcs) { const p = unwrap(a); for (const off of [-360, 0, 360]) trace(p, off); }
+  g.stroke();
+  d = g.getImageData(0, 0, n, n).data;
+  for (let i = 0; i < out.length; i++) if (d[i * 4] > 120) out[i] = BORDER;
+  return out;
+}
+
+let mapStarted = false;
+async function loadMap(attempt = 0) {
+  mapStarted = true;
+  try {
+    const r = await fetch(MAP_URLS[attempt % MAP_URLS.length]);
+    if (!r.ok) throw new Error(r.status);
+    base = drawMap(await r.json(), size);
+    if (pixels) composite();
+  } catch (e) {
+    console.warn("harita", e);
+    if (attempt < 3) setTimeout(() => loadMap(attempt + 1), 1500 * (attempt + 1));
+    else toast("Harita yüklenemedi. Sayfayı yenile.", 6000);
+  }
+}
+
+// ---- Tuval ----
+const baseAt = i => base ? base[i] : LAND;
+function composite() {
+  for (let i = 0; i < pixels.length; i++) buf[i] = pixels[i] ? RGBA[pixels[i]] : baseAt(i);
+  bctx.putImageData(image, 0, 0);
   redraw = miniDirty = true;
 }
-
-function loadBoard(data) {
-  pixels = new Uint8Array(data);
-  image = bctx.createImageData(size, size);
-  buf = new Uint32Array(image.data.buffer);
-  for (let i = 0; i < pixels.length; i++) buf[i] = RGBA[pixels[i]];
-  bctx.putImageData(image, 0, 0);
-  pending.clear();
-  ready = redraw = miniDirty = true;
+function paint(x, y, c) {
+  const i = y * size + x;
+  pixels[i] = c;
+  buf[i] = c ? RGBA[c] : baseAt(i);
+  bctx.fillStyle = c ? PALETTE[c] : css(baseAt(i)); bctx.fillRect(x, y, 1, 1);
+  redraw = miniDirty = true;
+}
+async function loadSnapshot(data, socket) {
+  const raw = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  if (socket !== ws) return;
+  pixels = new Uint8Array(raw);
+  if (!image || image.width !== size) { image = bctx.createImageData(size, size); buf = new Uint32Array(image.data.buffer); }
+  pending.clear(); composite(); ready = true;
+  queue.splice(0).forEach(handle); // yüklenirken gelen pikseller
 }
 
+// ---- Bağlantı ----
 function connect() {
-    const host = location.hostname === "pixisland.pages.dev" ? "piksel-meydan.pixisland.workers.dev" : location.host;
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + host + "/ws");
-  ws.binaryType = "arraybuffer";
-  ws.onopen = () => retry = 500;
-  ws.onclose = e => {
-    ready = false;
-    $("online").textContent = e.code === 1008 ? "engellendin" : "yeniden bağlanıyor…";
-    if (e.code !== 1008) { setTimeout(connect, retry); retry = Math.min(retry * 2, 10000); }
-  };
-  ws.onmessage = e => {
-    if (e.data instanceof ArrayBuffer) return loadBoard(e.data);
-    if (e.data === "pong") return;
-    const m = JSON.parse(e.data);
-    if (m.t === "px") {
-      const i = m.y * size + m.x;
-      pending.delete(i); if (ready) paint(m.x, m.y, m.c);
-    } else if (m.t === "ok") {
-      pending.delete(m.y * size + m.x); paint(m.x, m.y, m.c); coolEnd = Date.now() + m.wait;
-    } else if (m.t === "no") {
-      pending.delete(m.y * size + m.x); paint(m.x, m.y, m.c); coolEnd = Date.now() + m.wait;
-    } else if (m.t === "hello") {
-      size = board.width = board.height = m.size;
-      coolEnd = Date.now() + m.wait; maxStack = m.max;
-      $("log").textContent = ""; m.chat.forEach(addChat); showTop(m.top);
-      const saved = store.get("name");
-      if (saved) send({ t: "name", name: saved });
-    } else if (m.t === "online") $("online").textContent = "🟢 " + m.n + " çevrimiçi";
-    else if (m.t === "chat") addChat(m);
-    else if (m.t === "info") addChat({ text: m.text, info: true });
-    else if (m.t === "top") showTop(m.top);
-    else if (m.t === "name") { store.set("name", m.name); $("nameBtn").textContent = m.name; }
-    else if (m.t === "who") $("who").textContent = m.name ? "koyan: " + m.name : "";
-  };
-}
-const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-setInterval(() => { if (ws.readyState === 1) ws.send("ping"); }, 30000);
-
-// textContent kullanılıyor: sohbetten HTML/kod enjekte edilemez
-function addChat(m) {
-  const d = document.createElement("div");
-  if (m.info) d.className = "i";
-  d.textContent = m.info ? m.text : m.name + ": " + m.text;
-  $("log").append(d);
-  while ($("log").children.length > 100) $("log").firstChild.remove();
-  $("log").scrollTop = 1e9;
-}
-function showTop(list) {
-  $("topList").replaceChildren(...list.map(([n, s]) => {
-    const li = document.createElement("li"); li.textContent = n + " — " + s; return li;
-  }));
-}
-
-function place(x, y) {
-  if (!ready || x < 0 || y < 0 || x >= size || y >= size) return;
-  const i = y * size + x, old = pixels[i];
-  if (old === color || pending.has(i)) return;
-  const wait = Math.max(0, coolEnd - Date.now());
-  if (wait + (old ? 3000 : 1000) > maxStack) return;
-  pending.set(i, old);
-  paint(x, y, color);          // anında göster (gecikme hissi yok)
-  send({ t: "px", x, y, c: color });
-}
-
-// ---- Çizim ----
-const tpl = new Image(); tpl.onload = () => redraw = true;
-function render() {
-  if (redraw && ready) {
-    redraw = false;
-    const dpr = devicePixelRatio || 1, w = view.clientWidth, h = view.clientHeight;
-    if (view.width !== Math.round(w * dpr) || view.height !== Math.round(h * dpr)) {
-      view.width = Math.round(w * dpr); view.height = Math.round(h * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#2b2f38"; ctx.fillRect(0, 0, w, h);
-    ctx.translate(w / 2, h / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(board, 0, 0);
-    if (tpl.naturalWidth) {
-      const tw = Math.max(1, +$("tW").value || 64);
-      ctx.globalAlpha = +$("tA").value;
-      ctx.drawImage(tpl, +$("tX").value, +$("tY").value, tw, tw * tpl.naturalHeight / tpl.naturalWidth);
-      ctx.globalAlpha = 1;
-    }
-    if (hover && cam.z >= 4) {
-      ctx.lineWidth = 2 / cam.z; ctx.strokeStyle = "#000"; ctx.strokeRect(hover.x, hover.y, 1, 1);
-    }
-  }
-  requestAnimationFrame(render);
-}
-setInterval(() => {
-  const s = Math.max(0, coolEnd - Date.now()) / 1000;
-  $("cool").textContent = s > 0 ? "⏳ " + s.toFixed(1) + " sn / " + maxStack / 1000 : "✅ Hazır";
-}, 100);
-setInterval(() => {
-  if (!miniDirty || !ready) return; miniDirty = false;
-  const m = $("mini"); m.width = m.height = 220;
-  m.getContext("2d").drawImage(board, 0, 0, 220, 220);
-}, 1000);
-
-// ---- Kamera ve kontroller ----
-const toWorld = (sx, sy) => ({ x: (sx - view.clientWidth / 2) / cam.z + cam.x, y: (sy - view.clientHeight / 2) / cam.z + cam.y });
-const cell = (sx, sy) => { const p = toWorld(sx, sy); return { x: Math.floor(p.x), y: Math.floor(p.y) }; };
-function clamp() {
-  cam.x = Math.min(size, Math.max(0, cam.x)); cam.y = Math.min(size, Math.max(0, cam.y));
-  redraw = true;
-}
-function zoomAt(sx, sy, f) {
-  const a = toWorld(sx, sy);
-  cam.z = Math.min(60, Math.max(0.3, cam.z * f));
-  const b = toWorld(sx, sy);
-  cam.x += a.x - b.x; cam.y += a.y - b.y; clamp(); saveUrl();
-}
-let urlTimer;
-function saveUrl() { // koordinatlı paylaşılabilir link: #x,y,zoom
-  clearTimeout(urlTimer);
-  urlTimer = setTimeout(() => history.replaceState(null, "", "#" + [cam.x | 0, cam.y | 0, +cam.z.toFixed(1)]), 300);
-}
-function readUrl() {
-  const [x, y, z] = location.hash.slice(1).split(",").map(Number);
-  if ([x, y, z].every(Number.isFinite) && z > 0) { cam = { x, y, z: Math.min(60, Math.max(0.3, z)) }; redraw = true; }
-}
-
-const pointers = new Map();
-let moved = false, start = null, pinch = 0;
-view.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-view.addEventListener("pointerdown", e => {
-  view.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 1) { moved = false; start = { x: e.clientX, y: e.clientY }; }
-  else { moved = true; pinch = 0; }
-});
-view.addEventListener("pointermove", e => {
-  const p = pointers.get(e.pointerId);
-  const h = cell(e.clientX, e.clientY);
-  if (!hover || h.x !== hover.x || h.y !== hover.y) { hover = h; redraw = true; $("coord").textContent = `x: ${h.x}, y: ${h.y}`; $("who").textContent = ""; }
-  if (!p) return;
-  const dx = e.clientX - p.x, dy = e.clientY - p.y;
-  p.x = e.clientX; p.y = e.clientY;
-  if (pointers.size === 1) {
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true;
-    if (moved) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; clamp(); saveUrl(); }
-  } else if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    cam.x -= dx / 2 / cam.z; cam.y -= dy / 2 / cam.z;
-    if (pinch) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch);
-    pinch = d;
-  }
-});
-function release(e) {
-  if (!pointers.delete(e.pointerId)) return;
-  pinch = 0;
-  if (e.type === "pointerup" && !moved && !pointers.size && e.button === 0) {
-    const c = cell(e.clientX, e.clientY);
-    if (cam.z < 4) { cam = { x: c.x, y: c.y, z: 16 }; redraw = true; saveUrl(); } // uzaktaysa önce yaklaş
-    else place(c.x, c.y);
-  }
-}
-view.addEventListener("pointerup", release);
-view.addEventListener("pointercancel", release);
-view.addEventListener("contextmenu", e => { // sağ tık: renk al + kim koymuş
-  e.preventDefault();
-  const c = cell(e.clientX, e.clientY);
-  if (ready && c.x >= 0 && c.y >= 0 && c.x < size && c.y < size) { select(pixels[c.y * size + c.x]); send({ t: "who", ...c }); }
-});
-addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;
-  if (e.code === "Space" && hover) { e.preventDefault(); place(hover.x, hover.y); }
-});
-$("mini").onclick = e => {
-  const r = $("mini").getBoundingClientRect();
-  cam.x = (e.clientX - r.left) / r.width * size; cam.y = (e.clientY - r.top) / r.height * size; clamp(); saveUrl();
-};
-
-function select(c) {
-  color = c;
-  [...$("palette").children].forEach((b, i) => b.classList.toggle("sel", i === c));
-}
-PALETTE.forEach((h, i) => {
-  const b = document.createElement("button");
-  b.style.background = h; b.title = h; b.setAttribute("aria-label", "Renk " + h); b.onclick = () => select(i);
-  $("palette").append(b);
-});
-document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => {
-  const el = $(b.dataset.panel), open = !el.classList.contains("open");
-  document.querySelectorAll(".panel").forEach(p => p.classList.remove("open"));
-  el.classList.toggle("open", open);
-  if (open && el.id === "leader") send({ t: "top" });
-});
-$("nameBtn").onclick = () => { const n = prompt("Takma adın (en fazla 16 karakter)"); if (n) send({ t: "name", name: n }); };
-$("chatForm").onsubmit = e => { e.preventDefault(); send({ t: "chat", text: $("chatInput").value }); $("chatInput").value = ""; };
-$("tFile").onchange = e => { const f = e.target.files[0]; if (f) tpl.src = URL.createObjectURL(f); };
-["tX", "tY", "tW", "tA"].forEach(id => $(id).oninput = () => redraw = true);
-addEventListener("resize", () => redraw = true);
-addEventListener("hashchange", readUrl);
-
-cam.z = Math.max(0.5, Math.min(innerWidth, innerHeight) / 1100);
-readUrl(); select(color); connect(); render();
-</script>
-</body>
-  </html>
-  
+  const host = location.hostname === "pixisland.pages.dev" ? "piksel-meydan.pixisland.workers.dev" : location.host;
+  const socket = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + host + "/ws");
+  socket.binaryType = "arraybuffer";
+  read
