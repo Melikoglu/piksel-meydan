@@ -94,7 +94,8 @@ function loadBoard(data) {
 }
 
 function connect() {
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+    const host = location.hostname === "pixisland.pages.dev" ? "piksel-meydan.pixisland.workers.dev" : location.host;
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + host + "/ws");
   ws.binaryType = "arraybuffer";
   ws.onopen = () => retry = 500;
   ws.onclose = e => {
