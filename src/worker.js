@@ -19,7 +19,7 @@ export default {
       return new Response("WebSocket gerekli", { status: 426 });
     // Başka sitelerin senin sunucuna tarayıcıdan bağlanmasını engeller
     const origin = request.headers.get("Origin");
-    if (origin && new URL(origin).host !== url.host)
+        if (origin && ![url.host, "pixisland.pages.dev"].includes(new URL(origin).host))
       return new Response("Yasak", { status: 403 });
     // Tek bir ortak tuval: herkes aynı nesneye bağlanır
     return env.BOARD.get(env.BOARD.idFromName("ana-tuval")).fetch(request);
